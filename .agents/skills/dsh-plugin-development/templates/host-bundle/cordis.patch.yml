@@ -1,0 +1,6 @@
+# Quote the scoped name. An unquoted @ is invalid YAML.
+- insert:
+    - id: example
+      name: '@dsh-mod/example'
+      config:
+        enabled: true

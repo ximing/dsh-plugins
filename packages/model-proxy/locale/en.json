@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model proxy",
+    "description": "Installs a none, manual, or system outbound proxy for model calls and other fetch traffic."
+  }
+}
