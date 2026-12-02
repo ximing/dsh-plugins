@@ -19,10 +19,11 @@ Nothing is both a bundle and a profile. There is no separate plugin manifest fil
 | `main` | `lib/index.js`. |
 | `types` | `lib/types/index.d.ts`. |
 | `exports["."]` | `{ "types": "./lib/types/index.d.ts", "default": "./lib/index.js" }`. `types` comes first. |
+| `exports["./client"]` | Required when `dsh.client` is set. `{ "types": "./lib/types/client/index.d.ts", "default": "./lib/client.js" }`. The Host resolves the served bundle from `default`. A `dsh.client` package without this export fails activation: `client-modules: <pkg> declares dsh.client but exports no "./client" bundle`. The build and slot contract is `client-ui.md`. |
 | `exports["./locale/*.json"]` | `./locale/*.json`. `en.json` is the file that locates the locale directory. |
 | `exports["./cordis.patch.yml"]` | `./cordis.patch.yml`. |
 | `exports["./package.json"]` | `./package.json`. |
-| `files` | Whitelist `lib/index.js`, `lib/types/**/*.d.ts`, `lib/types/**/*.d.ts.map`, `cordis.patch.yml`, `locale/*.json`, `src`, plus `icon.svg` when you ship one. `files` does not filter a linked local install; it filters `pnpm pack` / publish. |
+| `files` | Whitelist `lib/index.js`, `lib/types/**/*.d.ts`, `lib/types/**/*.d.ts.map`, `cordis.patch.yml`, `locale/*.json`, `src`, plus `icon.svg` when you ship one. A dual-face package also whitelists `lib/client.js` and `lib/client.js.map` (the Host serves the map from `<clientPath>.map`). `files` does not filter a linked local install; it filters `pnpm pack` / publish. |
 | `engines.dsh` | `>=0.2.2-rc.5`. See below. |
 | `engines.node` | `>=24.9.0` in this workspace. Tighten it when a plugin needs the running DSH's own Node floor. |
 | `dsh.manifestVersion` | `1`. |
@@ -36,7 +37,7 @@ Nothing is both a bundle and a profile. There is no separate plugin manifest fil
 | `private` | Leave it unset on a package `.github/workflows/publish.yml` should ship. The workflow selects `packages/*` whose `package.json` has `private !== true`. The host-bundle template stays `"private": true` until you copy it and mean to publish. |
 | `repository`, `homepage`, `bugs` | Point at `ximing/dsh-plugins`. Set `repository.directory` to `packages/<dir>`. |
 | `dsh.profile` | Never set this on a plugin. |
-| `dsh.client` | Only on a Client half (`platform`, `inject`, `immediately`, `external`). The host-bundle template has no Client half. |
+| `dsh.client` | Browser half of a dual-face package. `platform` must be `"web"`. `inject` is an informational list of client package names (arrival edges, not Cordis `inject`). Omit `immediately` on a lazy settings page. Omit `external` when the bundle only requires baseline React. One `cordis.patch.yml` row covers both halves; do not add a second row. Field rules and the reason `settings.plugins.tab` is forbidden are in `client-ui.md`. The host-bundle template has no Client half; copy `templates/dual-face/` when you need one. |
 
 Locale files are display copy for Plugin Manager, not config-field labels. Shape:
 

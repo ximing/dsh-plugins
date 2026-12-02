@@ -67,11 +67,13 @@ ctx.on('loader/volatile-update', (paths) => {
 
 ## Settings UI
 
+The browser page, slot key, client bundle, and build are specified in `client-ui.md`. This section is the Host config contract that page writes through.
+
 `ctx.settings` (`@deepseek-ai/dsh-settings`) returns descriptors. It renders nothing. A descriptor is `{ ns, autoGenerate, schema, value, base?, user?, revision, applies: 'live', secrets? }`. Only volatile fields are projected. `schema` is `volatileForm(schema).toJSON()` and keeps `meta.description`, `role`, and `default`.
 
 `autoGenerate` defaults to true. No shipped client renders a schema-generated settings card from it. `.volatile()` alone does not produce a Settings or Plugins card. Editing surfaces that exist today are the profile YAML, programmatic `ctx.settings`, and a browser companion you ship yourself.
 
-A visible page is a Client package (`dsh.client`) that registers `plugins.row.config`. The key is `` `${bundle}#${rowId}` `` (`rowConfigKey` in the plugin-manager UI). Official items use `plugins.item`. Model the registration on `@deepseek-ai/dsh-client-ui-settings-agent-loop`: `ctx.configForms.whileServed([ns], () => ctx.slots.inject(...))`. Client strings use `ctx.locale` (`@deepseek-ai/dsh-client-locale`): `register`, `bind`, `resolveText`. There is no `ctx.i18n`.
+A visible page is the same package's Client half (`dsh.client`, `exports["./client"]`, `lib/client.js`) registering `plugins.row.config`. The key is `` `${packageName}#${rowId}` `` (`rowConfigKey` in the plugin-manager UI). The `configForms` namespace is the patch row id, not the package name. Official cards use `plugins.item`; a bundle's own config does not. Do not register `settings.plugins.tab`: it existed at rc.5 and was removed at `0.2.3-alpha.3`. Model the registration on `client-ui.md`: `ctx.configForms.whileServed([rowId], () => ctx.slots.inject(...))`. Client strings use `ctx.locale` (`@deepseek-ai/dsh-client-locale`): `register`, `bind`, `resolveText`. There is no `ctx.i18n`.
 
 To opt out of a future auto page when you ship your own page:
 

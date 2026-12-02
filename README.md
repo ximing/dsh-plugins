@@ -12,7 +12,8 @@ dsh-plugins/
 ├── .agents/skills/dsh-plugin-development/
 │   ├── SKILL.md              # 编写插件前先读 / read before writing a plugin
 │   ├── references/
-│   └── templates/host-bundle/
+│   ├── templates/host-bundle/
+│   └── templates/dual-face/
 ├── .github/workflows/        # ci.yml、publish.yml / CI and npm publish
 ├── package.json
 ├── pnpm-workspace.yaml
@@ -23,7 +24,7 @@ dsh-plugins/
 
 | 目录 / Directory | 包名 / Package | 作用 / What it does |
 |---|---|---|
-| `packages/model-proxy` | `@dsh-mod/model-proxy` | 为模型调用和其它 fetch 流量安装可热更新的出站代理（`none` / `manual` / `system`），并提供 `/proxy`。Installs a hot-reloadable outbound proxy (`none` / `manual` / `system`) for model calls and other fetch traffic, with `/proxy`. |
+| `packages/model-proxy` | `@dsh-mod/model-proxy` | 为模型调用和其它 fetch 流量安装可热更新的出站代理（`none` / `manual` / `system`），提供 `/proxy`，并在插件页配置。Installs a hot-reloadable outbound proxy (`none` / `manual` / `system`) for model calls and other fetch traffic, with `/proxy` and a Plugins-page config panel. |
 
 可发布的插件使用 npm scope `@dsh-mod/*`，`publishConfig.access` 为 `"public"`。说明、配置片段和限制见 [`packages/model-proxy/README.md`](packages/model-proxy/README.md)。
 
@@ -43,9 +44,15 @@ pnpm test
 pnpm clean
 ```
 
-新插件从 [`.agents/skills/dsh-plugin-development/templates/host-bundle/`](.agents/skills/dsh-plugin-development/templates/host-bundle/) 复制到 `packages/<name>/`，再改包名、patch 行和文案。编写或审查插件时加载 [`.agents/skills/dsh-plugin-development/SKILL.md`](.agents/skills/dsh-plugin-development/SKILL.md)。
+新插件从 [`.agents/skills/dsh-plugin-development/templates/host-bundle/`](.agents/skills/dsh-plugin-development/templates/host-bundle/) 复制到 `packages/<name>/`，再改包名、patch 行和文案。需要浏览器配置页时，改从 [`templates/dual-face/`](.agents/skills/dsh-plugin-development/templates/dual-face/) 复制。编写或审查插件时加载 [`.agents/skills/dsh-plugin-development/SKILL.md`](.agents/skills/dsh-plugin-development/SKILL.md)。
 
-Copy [`.agents/skills/dsh-plugin-development/templates/host-bundle/`](.agents/skills/dsh-plugin-development/templates/host-bundle/) to `packages/<name>/`, then rename the package, the patch row, and the locale copy. Load [`.agents/skills/dsh-plugin-development/SKILL.md`](.agents/skills/dsh-plugin-development/SKILL.md) before writing or reviewing a plugin.
+Copy [`.agents/skills/dsh-plugin-development/templates/host-bundle/`](.agents/skills/dsh-plugin-development/templates/host-bundle/) to `packages/<name>/`, then rename the package, the patch row, and the locale copy. For a browser config page, copy [`templates/dual-face/`](.agents/skills/dsh-plugin-development/templates/dual-face/) instead. Load [`.agents/skills/dsh-plugin-development/SKILL.md`](.agents/skills/dsh-plugin-development/SKILL.md) before writing or reviewing a plugin.
+
+## 图形化配置 / GUI configuration
+
+`@dsh-mod/model-proxy` 的配置页在 **Plugins → `@dsh-mod/model-proxy` → `model-proxy`**。升级到带 `dsh.client` 的版本后，要重启 Desktop 或 Host，新的 client manifest 才会加载。
+
+`@dsh-mod/model-proxy` configures itself at **Plugins → `@dsh-mod/model-proxy` → `model-proxy`**. After upgrading to a version that declares `dsh.client`, restart Desktop or the Host so the new client manifest loads.
 
 ## 安装到 Profile / Install into a profile
 

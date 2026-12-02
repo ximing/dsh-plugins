@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Config, redactProxyUrl, redactSecrets, resolveManualProxy } from '../src/config.ts'
+import { validateManualProxyUrl } from '../src/shared/validate.ts'
 
 interface FieldSchema {
   meta?: { volatile?: boolean, description?: unknown }
@@ -148,5 +149,56 @@ describe('redactProxyUrl', () => {
     expect(redactSecrets('http://u:sec@ret@host:bad')).toBe('http://***@host:bad')
     expect(redactProxyUrl('http://u:sec@ret@host:bad')).toBe('http://***@host:bad')
     expect(redactSecrets('u:sec@ret@host:bad')).toBe('***@host:bad')
+  })
+
+  it('redacts malformed credentials that contain /, ?, or # before @', () => {
+    const leaked = ['user:sec', 'sec/ret', 'sec?ret', 'sec#ret']
+    const cases = [
+      ['http://user:sec/ret@proxy.test:8080', 'http://***@proxy.test:8080'],
+      ['http://user:sec?ret@proxy.test:8080', 'http://***@proxy.test:8080'],
+      ['http://user:sec#ret@proxy.test:8080', 'http://***@proxy.test:8080'],
+      ['user:sec/ret@proxy.test:8080', '***@proxy.test:8080'],
+      ['user:sec?ret@proxy.test:8080', '***@proxy.test:8080'],
+      ['user:sec#ret@proxy.test:8080', '***@proxy.test:8080'],
+      ['http://user:8080/sec@proxy.test:8080', 'http://***@proxy.test:8080'],
+    ] as const
+    for (const [input, expected] of cases) {
+      expect(redactProxyUrl(input)).toBe(expected)
+      expect(redactSecrets(input)).not.toContain('user:sec')
+      for (const token of leaked) {
+        expect(redactProxyUrl(input)).not.toContain(token)
+        if (!input.startsWith('http://user:8080/')) expect(redactSecrets(input)).not.toContain(token)
+      }
+    }
+    expect(redactSecrets('http://user:sec/ret@proxy.test:8080')).toBe('http://***@proxy.test:8080')
+    expect(redactSecrets('http://user:sec?ret@proxy.test:8080')).toBe('http://***@proxy.test:8080')
+    expect(redactSecrets('http://user:sec#ret@proxy.test:8080')).toBe('http://***@proxy.test:8080')
+    expect(redactSecrets('user:sec/ret@proxy.test:8080')).toBe('***@proxy.test:8080')
+    expect(redactSecrets('see https://example.com/users/@alice and http://user:sec/ret@proxy.test:8080 end')).toBe(
+      'see https://example.com/users/@alice and http://***@proxy.test:8080 end',
+    )
+    expect(redactProxyUrl('https://example.com/users/@alice')).toBe('https://example.com/users/@alice')
+    expect(redactProxyUrl('https://example.com/@dsh-mod/model-proxy')).toBe('https://example.com/@dsh-mod/model-proxy')
+    expect(redactSecrets('https://example.com/users/@alice')).toBe('https://example.com/users/@alice')
+    expect(redactSecrets('https://example.com/@dsh-mod/model-proxy')).toBe('https://example.com/@dsh-mod/model-proxy')
+    expect(redactProxyUrl('http://127.0.0.1:7890')).toBe('http://127.0.0.1:7890')
+    expect(redactProxyUrl('http://127.0.0.1:7890/@alice')).toBe('http://127.0.0.1:7890/@alice')
+    expect(redactSecrets('contact alice@example.com please')).toBe('contact alice@example.com please')
+
+    for (const input of ['http://user:sec/ret@proxy.test:8080', 'http://user:sec?ret@proxy.test:8080', 'http://user:sec#ret@proxy.test:8080']) {
+      const message = validateManualProxyUrl(input, 'proxyUrl')
+      expect(message).toContain('http://***@proxy.test:8080')
+      expect(message).not.toContain('user:sec')
+      expect(() => resolveManualProxy({ proxyUrl: input })).toThrow(/not a valid URL/)
+      try {
+        resolveManualProxy({ proxyUrl: input })
+      } catch (error) {
+        expect((error as Error).message).toContain('http://***@proxy.test:8080')
+        expect((error as Error).message).not.toContain('user:sec')
+        expect((error as Error).message).not.toContain('sec/ret')
+        expect((error as Error).message).not.toContain('sec?ret')
+        expect((error as Error).message).not.toContain('sec#ret')
+      }
+    }
   })
 })

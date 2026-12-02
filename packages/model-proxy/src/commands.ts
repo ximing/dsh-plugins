@@ -9,6 +9,7 @@ import {
   type Config,
   type ManualProxyInput,
 } from './config.js'
+import { validateNoProxy } from './shared/validate.js'
 import type { InstalledProxy } from './env.js'
 import { formatProxyStatus } from './status.js'
 
@@ -91,7 +92,7 @@ function parseManual(rawInput: string, tokens: readonly string[], offset: number
       if (value === undefined || value.startsWith('--')) {
         return { kind: 'error', text: 'manual --no-proxy requires a comma-separated host list.' }
       }
-      if (value.includes('://') || value.includes('@')) {
+      if (validateNoProxy(value) !== undefined) {
         return { kind: 'error', text: INVALID_NO_PROXY }
       }
       noProxy = value

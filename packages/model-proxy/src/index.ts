@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
+import type {} from '@deepseek-ai/dsh-settings'
 import { installProxyFromEnvironment, type DispatcherOptions } from '@deepseek-ai/dsh-http-proxy'
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
 import { registerProxyCommand, type ProxyView } from './commands.js'
@@ -61,6 +62,11 @@ function touchesProxyConfig(paths: readonly (readonly string[])[]): boolean {
  * A failed startup throws so the fiber is FAILED. A failed live edit keeps the previous dispatcher.
  */
 export async function apply(ctx: Context, config: Config): Promise<() => Promise<void>> {
+  // Before the first await, so a Settings service that appears later still inherits the opt-out.
+  ctx.inject(['settings'], (child) => {
+    child.effect(() => child.settings.configure({ auto: false }, ctx.fiber))
+  })
+
   let disposed = false
   let lastError: string | undefined
   let installed: InstalledProxy | undefined

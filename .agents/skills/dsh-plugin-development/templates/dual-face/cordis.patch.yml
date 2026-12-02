@@ -1,0 +1,7 @@
+# Quote the scoped name. An unquoted @ is invalid YAML.
+# One row serves the Host plugin and the client scan. Do not add a second row.
+- insert:
+    - id: example
+      name: '@dsh-mod/example'
+      config:
+        enabled: true

@@ -12,7 +12,7 @@ This package lives in the `dsh-plugins` monorepo. The repository root has no `ds
 
 ```sh
 dsh plugin --profile <name> add @dsh-mod/model-proxy
-dsh plugin --profile <name> add /absolute/path/to/dsh-mod-model-proxy-0.1.0.tgz
+dsh plugin --profile <name> add /absolute/path/to/dsh-mod-model-proxy-0.2.0.tgz
 dsh plugin --profile <name> add /absolute/path/to/dsh-plugins/packages/model-proxy
 ```
 
@@ -118,6 +118,20 @@ Only `http:` and `https:` URLs with a hostname are accepted. `socks://`, `socks5
 `allowH2: false` 把这条 dispatcher 固定为 HTTP/1.1。留空则沿用 undici 的默认（允许 HTTP/2）。
 
 `allowH2: false` pins this dispatcher to HTTP/1.1. Leave it unset to keep undici's default, which allows HTTP/2.
+
+## 图形化配置 / GUI configuration
+
+Desktop 和 Web 的插件页可以编辑上面这 7 个 volatile 字段。打开 **Plugins → `@dsh-mod/model-proxy` → `model-proxy`**。
+
+The Desktop and Web Plugins page edits the seven volatile fields above. Open **Plugins → `@dsh-mod/model-proxy` → `model-proxy`**.
+
+升级到声明了 `dsh.client` 的版本之后，要重启 Desktop 或 Host，新的 client manifest 才会被加载。只重新构建、不重启已经在跑的 Desktop，面板不会出现。
+
+After upgrading to a build that declares `dsh.client`, restart Desktop or the Host so the new client manifest loads. Rebuilding without restarting a Desktop process that is already running does not show the panel.
+
+面板写入的是同一份 volatile 配置。保存后会立刻重新安装代理，不必重挂插件。手动模式在保存前检查地址：只接受 `http://` 和 `https://`，至少要有一个端点。`none` 和 `system` 不会因为文件里残留的旧地址而无法切换。当前真正生效的来源仍以 `/proxy status` 为准。
+
+The panel writes the same volatile config. A save reinstalls the proxy immediately and does not remount the plugin. Manual mode checks URLs before saving: only `http://` and `https://` are accepted, and at least one endpoint is required. `none` and `system` can still be selected when stale manual URLs remain in the file. `/proxy status` remains the report of which source is actually installed.
 
 ## /proxy
 

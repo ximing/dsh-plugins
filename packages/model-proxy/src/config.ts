@@ -1,5 +1,9 @@
 import type { Volatile } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
+import { blankToUndefined, resolveEffectiveManualUrls, validateManualProxyUrl } from './shared/validate.js'
+
+export { redactProxyUrl, redactSecrets } from './shared/redact.js'
+export { blankToUndefined } from './shared/validate.js'
 
 /** Which outbound proxy policy the plugin installs. */
 export type ProxyMode = 'none' | 'manual' | 'system'
@@ -82,13 +86,6 @@ export interface ConfigSnapshot {
   allowH2?: boolean
 }
 
-/** Trim a config string. Blank becomes unset. */
-export function blankToUndefined(value: string | undefined): string | undefined {
-  if (value === undefined) return undefined
-  const trimmed = value.trim()
-  return trimmed === '' ? undefined : trimmed
-}
-
 /** Read every volatile leaf once. */
 export function readSnapshot(config: Config): ConfigSnapshot {
   const allowH2 = config.allowH2.get()
@@ -105,116 +102,6 @@ export function readSnapshot(config: Config): ConfigSnapshot {
     ...allProxy === undefined ? {} : { allProxy },
     ...noProxy === undefined ? {} : { noProxy },
     ...allowH2 === undefined ? {} : { allowH2 },
-  }
-}
-
-/**
- * Replace credential userinfo with `***@`.
- * Valid URLs go through the URL parser. Malformed text is scrubbed too, including
- * whitespace, commas, semicolons, parentheses, a schemeless `user:secret@host`
- * authority, and userinfo that itself contains `@`.
- */
-export function redactProxyUrl(url: string): string {
-  try {
-    const parsed = new URL(url)
-    // `user:secret@host` parses as the scheme `user:` and a path, not as an authority.
-    const hasAuthority = url.slice(parsed.protocol.length).startsWith('//')
-    if (!hasAuthority) return scrubCredentials(url)
-    if (parsed.username === '' && parsed.password === '') return url
-    const host = parsed.hostname.startsWith('[')
-      ? parsed.hostname
-      : parsed.hostname.includes(':') ? `[${parsed.hostname}]` : parsed.hostname
-    const port = parsed.port === '' ? '' : `:${parsed.port}`
-    const suffix = parsed.pathname === '/' && parsed.search === '' && parsed.hash === ''
-      ? ''
-      : `${parsed.pathname}${parsed.search}${parsed.hash}`
-    return `${parsed.protocol}//***@${host}${port}${suffix}`
-  } catch {
-    return scrubCredentials(url)
-  }
-}
-
-const SCHEMELESS_USERINFO = /(^|[^\w%+.-])([^\s/"'),;]*:[^\s/"'),;]*)@([^\s@/"'),;]+)/g
-
-/**
- * Whitespace ends the host after userinfo. A space before the final `@`
- * stays inside a malformed password such as `user:sec ret@host`.
- */
-function authorityEnd(text: string, from: number): number {
-  let seenAt = false
-  for (let index = from; index < text.length; index += 1) {
-    const char = text[index] ?? ''
-    if (char === '/' || char === '?' || char === '#') return index
-    if (char === '@') {
-      seenAt = true
-      continue
-    }
-    if (seenAt && /\s/.test(char) && !laterAtInSameAuthority(text, index + 1)) return index
-  }
-  return text.length
-}
-
-/** True when a later `@` still belongs to this authority, not a following URL. */
-function laterAtInSameAuthority(text: string, from: number): boolean {
-  for (let index = from; index < text.length; index += 1) {
-    const char = text[index] ?? ''
-    if (char === '/' || char === '?' || char === '#') return false
-    if (char === ':' && text.startsWith('//', index + 1)) return false
-    if (char === '@') return true
-  }
-  return false
-}
-
-/** Replace `scheme://userinfo@host` through the last `@` in that authority. */
-function scrubSchemeUserinfo(text: string): string {
-  const schemeRe = /[a-z][a-z0-9+.-]*:\/\//gi
-  let result = ''
-  let cursor = 0
-  for (const match of text.matchAll(schemeRe)) {
-    const start = match.index ?? 0
-    if (start < cursor) continue
-    const scheme = match[0]
-    const end = authorityEnd(text, start + scheme.length)
-    const span = text.slice(start + scheme.length, end)
-    const lastAt = span.lastIndexOf('@')
-    result += text.slice(cursor, start)
-    result += lastAt === -1 ? text.slice(start, end) : `${scheme}***@${span.slice(lastAt + 1)}`
-    cursor = end
-  }
-  result += text.slice(cursor)
-  return result
-}
-
-/** Remove credential-like authorities from a diagnostic string. */
-function scrubCredentials(text: string): string {
-  return scrubSchemeUserinfo(text).replace(SCHEMELESS_USERINFO, '$1***@$3')
-}
-
-/** Redact every credential-like authority in a diagnostic sentence. */
-export function redactSecrets(text: string): string {
-  return scrubCredentials(text)
-}
-
-function assertProxyUrl(field: string, value: string): void {
-  const shown = redactProxyUrl(value)
-  let parsed: URL
-  try {
-    parsed = new URL(value)
-  } catch {
-    throw new Error(`Manual proxy ${field} is not a valid URL (${shown}). Use an http:// or https:// URL such as http://127.0.0.1:7890.`)
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`Manual proxy ${field} uses ${parsed.protocol}// (${shown}), which is not supported. Set an http:// or https:// URL. SOCKS and PAC proxies are not supported.`)
-  }
-  if (parsed.hostname === '') {
-    throw new Error(`Manual proxy ${field} (${shown}) is missing a hostname.`)
-  }
-  if (parsed.port === '0') {
-    throw new Error(`Manual proxy ${field} (${shown}) uses port 0, which is not a valid proxy port.`)
-  }
-  const path = parsed.pathname.replace(/\/+$/, '')
-  if (path.toLowerCase().endsWith('.pac')) {
-    throw new Error(`Manual proxy ${field} (${shown}) is a PAC file. PAC proxies are not supported. Set an http:// or https:// proxy endpoint.`)
   }
 }
 
@@ -239,14 +126,12 @@ export function resolveManualProxy(input: ManualProxyInput): ResolvedManualProxy
     ['allProxy', allProxy],
   ] as const
   for (const [field, value] of named) {
-    if (value !== undefined) assertProxyUrl(field, value)
+    if (value === undefined) continue
+    const message = validateManualProxyUrl(value, field)
+    if (message !== undefined) throw new Error(message)
   }
-  const effectiveHttp = httpProxy ?? proxyUrl
-  const effectiveHttps = httpsProxy ?? proxyUrl
   return {
-    ...effectiveHttp === undefined ? {} : { httpProxy: effectiveHttp },
-    ...effectiveHttps === undefined ? {} : { httpsProxy: effectiveHttps },
-    ...allProxy === undefined ? {} : { allProxy },
+    ...resolveEffectiveManualUrls({ proxyUrl, httpProxy, httpsProxy, allProxy }),
     ...noProxy === undefined ? {} : { noProxy },
   }
 }
