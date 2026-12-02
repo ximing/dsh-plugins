@@ -12,7 +12,7 @@ This package lives in the `dsh-plugins` monorepo. The repository root has no `ds
 
 ```sh
 dsh plugin --profile <name> add @dsh-mod/model-proxy
-dsh plugin --profile <name> add /absolute/path/to/dsh-mod-model-proxy-0.2.0.tgz
+dsh plugin --profile <name> add /absolute/path/to/dsh-mod-model-proxy-0.3.0.tgz
 dsh plugin --profile <name> add /absolute/path/to/dsh-plugins/packages/model-proxy
 ```
 
@@ -121,9 +121,9 @@ Only `http:` and `https:` URLs with a hostname are accepted. `socks://`, `socks5
 
 ## 图形化配置 / GUI configuration
 
-Desktop 和 Web 的插件页可以编辑上面这 7 个 volatile 字段。打开 **Plugins → `@dsh-mod/model-proxy` → `model-proxy`**。
+Desktop 和 Web 可以在 **设置 → 模型代理** 编辑上面这 7 个 volatile 字段。原来的 **Plugins → `@dsh-mod/model-proxy` → `model-proxy`** 配置入口也保留，两个入口共用同一份实时表单。
 
-The Desktop and Web Plugins page edits the seven volatile fields above. Open **Plugins → `@dsh-mod/model-proxy` → `model-proxy`**.
+Open **Settings → Model Proxy** on Desktop or Web to edit the seven volatile fields above. The original **Plugins → `@dsh-mod/model-proxy` → `model-proxy`** entry remains, and both surfaces share the same live form.
 
 升级到声明了 `dsh.client` 的版本之后，要重启 Desktop 或 Host，新的 client manifest 才会被加载。只重新构建、不重启已经在跑的 Desktop，面板不会出现。
 

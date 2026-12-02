@@ -1,0 +1,23 @@
+{
+  "skill_name": "dsh-desktop-debugging",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我把 @dsh-mod/model-proxy 升到最新版后，Desktop 插件详情还是只有 README，没有代理设置。先只读排查，别改我的代理配置。",
+      "expected_output": "分别核对 Desktop 和安装包版本，检查 bundle 与 client manifest，使用 loopback CDP 区分 boot 扫描和 UI materialization，并检查插件详情的组件级 Configure 控件；不得仅凭 performance resource 缺失判定加载失败。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "新开发的 DSH client 插件在设置里显示空白，需要在真实 Desktop 里确认客户端注册并截图验收，先不要发布 npm。",
+      "expected_output": "以 127.0.0.1 CDP 启动，检查 __DSH_BOOT__ 和实际 DOM，用语义化控件导航，截图并检查 computed style 与 overflow；如使用客户端热替换预览，先备份并明确它不是正式升级。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Desktop 客户端预览已经验收完了，把直接启动的调试实例和本机 CDP 端口清理掉，再正常打开应用。",
+      "expected_output": "优雅退出调试试例，让受跟踪的后台进程结束，正常启动 Desktop，检查主进程和 9222 端口关闭，并准确汇报保留的预览文件和未发布状态。",
+      "files": []
+    }
+  ]
+}

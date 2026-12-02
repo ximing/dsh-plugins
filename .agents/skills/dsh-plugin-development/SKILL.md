@@ -2,7 +2,7 @@
 name: dsh-plugin-development
 description: >-
   Use when creating, updating, reviewing, installing, or debugging a DeepSeek
-  Harness plugin or bundle in dsh-plugins (dsh >= 0.2.2-rc.5). Covers the
+  Harness plugin or bundle in dsh-plugins (dsh 0.2.2-rc.5 or newer). Covers the
   package.json manifest, engines.dsh, Cordis apply and Config, volatile
   settings, slash commands, model and outbound-proxy hooks, Client UI
   (browser bundle, slots, config forms), Vitest, and dsh plugin add. Load
@@ -24,7 +24,7 @@ There is no plugin SDK. A plugin is a Cordis module. A distributable plugin is a
 - That workflow publishes with `pnpm publish`. Auth is the `NPM_TOKEN` repository secret, passed only as `NODE_AUTH_TOKEN`. Never print the token. Tag text and workflow inputs go through `env:`, not into the shell script. See `references/testing-and-publishing.md`.
 - A browser config page lives in the same package as the Host plugin. Declare `dsh.client` (`platform: "web"`) and `exports["./client"]`, and ship `lib/client.js` plus `lib/client.js.map`. One `cordis.patch.yml` row is the Host entry and the client scan source. See `references/client-ui.md`.
 - `lib/client.js` may `require` only `react` and `react/jsx-runtime`. Do not runtime-import `@deepseek-ai/dsh-client-*`, `@deepseek-ai/cordis`, `@deepseek-ai/schemastery`, or any other Host package from that file. Copy controls, and style with `--dsw-alias-*`, `--dsw-radius-*`, and `--dsw-focus-ring-*` tokens.
-- Register the page on `plugins.row.config` with key `` `${packageName}#${rowId}` ``. `ctx.configForms` uses the patch row id as the namespace, not the package name. Do not use `settings.plugins.tab` (removed at `0.2.3-alpha.3`). Keep the panel on React 18 APIs so one build runs on rc.5 (React 18) and `0.2.3-alpha.3` (React 19).
+- Register the package row page on `plugins.row.config` with key `` `${packageName}#${rowId}` ``. `ctx.configForms` uses the patch row id as the namespace, not the package name. When the user also wants a full Settings page, add `settings.section` (and optionally a matching `settings.section.icon`) with `id: rowId`; reuse the same `PanelController`, and treat an absent `view` prop as the full page. Do not create two controllers for two surfaces. Do not use `settings.plugins.tab` (removed at `0.2.3-alpha.3`). Keep the panel on React 18 APIs so one build runs on rc.5 (React 18) and `0.2.3-alpha.3` (React 19).
 
 ## Quick start
 
@@ -35,6 +35,8 @@ There is no plugin SDK. A plugin is a Cordis module. A distributable plugin is a
 5. Install with `dsh plugin --profile <name> add <path-or-spec>`. For a package in this monorepo, use the built directory, a published npm package, a prebuilt tarball, or a market index whose source is npm. A Git URL of this monorepo does not work. See `references/testing-and-publishing.md`.
 
 ## Read next
+
+For a missing Desktop configuration entry, client-materialization question, reversible local preview, or real screenshot review, also load [../dsh-desktop-debugging/SKILL.md](../dsh-desktop-debugging/SKILL.md). It owns loopback CDP and debug-process cleanup; this skill owns the source contract.
 
 Read the one file the task needs. The table is the whole reference set.
 

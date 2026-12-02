@@ -1,6 +1,6 @@
 {
   "name": "@dsh-mod/model-proxy",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Configurable none, manual, and system outbound proxy for DeepSeek Harness fetch traffic.",
   "license": "MIT",
   "type": "module",

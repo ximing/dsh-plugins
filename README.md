@@ -24,7 +24,7 @@ dsh-plugins/
 
 | 目录 / Directory | 包名 / Package | 作用 / What it does |
 |---|---|---|
-| `packages/model-proxy` | `@dsh-mod/model-proxy` | 为模型调用和其它 fetch 流量安装可热更新的出站代理（`none` / `manual` / `system`），提供 `/proxy`，并在插件页配置。Installs a hot-reloadable outbound proxy (`none` / `manual` / `system`) for model calls and other fetch traffic, with `/proxy` and a Plugins-page config panel. |
+| `packages/model-proxy` | `@dsh-mod/model-proxy` | 为模型调用和其它 fetch 流量安装可热更新的出站代理（`none` / `manual` / `system`），提供 `/proxy`，并在设置页和插件页配置。Installs a hot-reloadable outbound proxy (`none` / `manual` / `system`) for model calls and other fetch traffic, with `/proxy` and Settings-page and Plugins-page config panels. |
 
 可发布的插件使用 npm scope `@dsh-mod/*`，`publishConfig.access` 为 `"public"`。说明、配置片段和限制见 [`packages/model-proxy/README.md`](packages/model-proxy/README.md)。
 
@@ -50,9 +50,9 @@ Copy [`.agents/skills/dsh-plugin-development/templates/host-bundle/`](.agents/sk
 
 ## 图形化配置 / GUI configuration
 
-`@dsh-mod/model-proxy` 的配置页在 **Plugins → `@dsh-mod/model-proxy` → `model-proxy`**。升级到带 `dsh.client` 的版本后，要重启 Desktop 或 Host，新的 client manifest 才会加载。
+`@dsh-mod/model-proxy` 的主配置入口是 **设置 → 模型代理**。原来的 **Plugins → `@dsh-mod/model-proxy` → `model-proxy`** 仍然可用；两个入口共用同一份实时表单。升级到带 `dsh.client` 的版本后，要重启 Desktop 或 Host，新的 client manifest 才会加载。
 
-`@dsh-mod/model-proxy` configures itself at **Plugins → `@dsh-mod/model-proxy` → `model-proxy`**. After upgrading to a version that declares `dsh.client`, restart Desktop or the Host so the new client manifest loads.
+`@dsh-mod/model-proxy` configures itself at **Settings → Model Proxy**. The original **Plugins → `@dsh-mod/model-proxy` → `model-proxy`** entry remains, and both surfaces share one live form. After upgrading to a version that declares `dsh.client`, restart Desktop or the Host so the new client manifest loads.
 
 ## 安装到 Profile / Install into a profile
 
