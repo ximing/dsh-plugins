@@ -8,7 +8,7 @@ interface Registration {
 }
 
 describe('client artifact', () => {
-  it('loads a React-only lazy CJS factory and registers the row config slot', () => {
+  it('loads a React-only lazy CJS factory and registers the settings and row slots', () => {
     const code = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
     expect(code).not.toContain('@deepseek-ai/')
     expect(code).not.toContain('node:')
@@ -47,6 +47,9 @@ describe('client artifact', () => {
           seen.push({ kind: 'locale', ns, locales: Object.keys(dicts).sort() })
           return () => undefined
         },
+        bind(_ns: string) {
+          return (key: string) => key
+        },
       },
       configForms: {
         get(id: string) {
@@ -67,7 +70,8 @@ describe('client artifact', () => {
           return callback()
         },
         register(options: Record<string, unknown>) {
-          seen.push({ kind: 'slot', key: options.key, name: options.name, locale: options.locale })
+          const label = typeof options.label === 'function' ? (options.label as () => string)() : undefined
+          seen.push({ kind: 'slot', key: options.key, id: options.id, name: options.name, locale: options.locale, label })
           return () => undefined
         },
       },
@@ -78,6 +82,8 @@ describe('client artifact', () => {
       { kind: 'get', id: 'model-proxy' },
       { kind: 'served', namespaces: ['model-proxy'] },
       { kind: 'slot', key: '@dsh-mod/model-proxy#model-proxy', name: 'plugins.row.config', locale: 'model-proxy' },
+      { kind: 'slot', id: 'model-proxy', name: 'settings.section', locale: 'model-proxy', label: 'title' },
+      { kind: 'slot', id: 'model-proxy', name: 'settings.section.icon' },
     ])
   })
 })

@@ -66,6 +66,8 @@ React in the panel: `useState` and JSX only. rc.5 ships React 18 (`^18.2.0`, `@t
 | `settings.plugins.tab` | **Do not use.** Present at rc.5, removed at `0.2.3-alpha.3` (`ui-settings-plugins` is gone). |
 | `settings.general.item` | One General Settings row. Not a plugin config page. |
 
+`settings.section` is the additional full-page Settings surface. Use `id: rowId`, an `order`, and a localized `label` thunk. A matching `settings.section.icon` registration uses the same `id`. Unlike `plugins.row.config`, the Settings shell does not pass `view: 'page'`; the shared component must treat an absent `view` as the full page. Register both surfaces inside one `whileServed` callback and return a combined disposer so withdrawing the namespace removes every trace.
+
 `plugins.row.config` props:
 
 ```ts
@@ -92,18 +94,32 @@ export const inject = ['slots', 'locale', 'configForms']
 export function apply(raw: object): void {
   const ctx = raw as ApplyContext
   ctx.effect(() => ctx.locale.register(NS, DICTIONARIES), 'example: dictionaries')
+  const t = ctx.locale.bind(NS)
   const controller = new PanelController(ctx.configForms.get(NS))
   ctx.effect(() => () => { controller.dispose() }, 'example: form subscription')
-  ctx.effect(() => ctx.configForms.whileServed([NS], () => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-    name: 'plugins.row.config',
-    key: `${PACKAGE_NAME}#${ROW_ID}`,
-    locale: NS,
-    inject: () => controller.inject(),
-  }, Panel as never))), 'example: row page')
+  ctx.effect(() => ctx.configForms.whileServed([NS], () => {
+    const disposers = [
+      ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+        name: 'plugins.row.config',
+        key: `${PACKAGE_NAME}#${ROW_ID}`,
+        locale: NS,
+        inject: () => controller.inject(),
+      }, Panel as never)),
+      ctx.slots.inject('settings.section', () => ctx.slots.register({
+        name: 'settings.section',
+        id: ROW_ID,
+        order: 20,
+        label: () => t('title'),
+        locale: NS,
+        inject: () => controller.inject(),
+      }, Panel as never)),
+    ]
+    return () => { for (const dispose of disposers.reverse()) dispose() }
+  }), 'example: settings surfaces')
 }
 ```
 
-`NS` and `ROW_ID` are the patch row id. `PACKAGE_NAME` is the npm name.
+`NS` and `ROW_ID` are the patch row id. `PACKAGE_NAME` is the npm name. Both surfaces call `useModelProxy` unconditionally, even for a summary or when the Settings shell omits `view`. Keeping one controller is what makes a draft, validation error, saving state, and save result agree when Desktop leaves the Plugins page mounted behind Settings.
 
 ## configForms, locale, settings opt-out
 
@@ -213,13 +229,19 @@ const EXTERNAL = new Set(['react', 'react/jsx-runtime'])
 
 ## Styling
 
-No Tailwind, no component library, no literal colors. Tokens defined on `:root`:
+No Tailwind, no component library, no literal colors. Core theme tokens:
 
 - text: `--dsw-alias-label-primary`, `--dsw-alias-label-secondary`, `--dsw-alias-label-tertiary`
 - surfaces: `--dsw-alias-bg-layer-1`, `--dsw-alias-bg-layer-2`, `--dsw-alias-bg-layer-3`. The host does not define layer 4.
 - borders: `--dsw-alias-border-l2`, `--dsw-alias-border-l4`
 - state: `--dsw-alias-state-error-primary`, `--dsw-alias-state-business-primary`
 - shape and focus: `--dsw-radius-sm`, `--dsw-radius-md`, `--dsw-focus-ring-width`, and `var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary))`. `--dsw-focus-ring-color` is normally unset, so the primary-state fallback is required.
+
+Native settings surfaces also use `--dsw-alias-settings-card-fill`, `--dsw-alias-settings-card-stroke`, `--dsw-alias-button-primary-fill`, `--dsw-alias-button-primary-hover`, `--dsw-alias-label-primary-foreground`, `--dsw-alias-state-success-primary`, and `--dsw-alias-interactive-bg-hover`. A fallback to the core tokens is reasonable for an out-of-tree plugin. These properties can be defined below `:root`; when diagnosing a mismatch, read `getComputedStyle(actualElement)`, not just the root.
+
+Host button selectors such as `button:disabled` can outrank a plugin's single-class `.primary` rule and produce identical foreground/background colors. Use a deliberate selector such as `.mp-panel .mp-primary:disabled`, then inspect computed colors and a real screenshot. Disabled text still needs to be readable.
+
+Prefer one settings sheet with meaningful sections over nested identical cards. Show manual-only endpoint fields in manual mode, put per-scheme overrides behind a disclosure, and show reset actions only when `resettable[field]` is true. Hidden drafts remain in the controller; do not fork them into component state. Keep Save and Discard in one footer and announce saved, failed, and unsaved states without logging sensitive values.
 
 Render the CSS inside the page view:
 
@@ -238,9 +260,10 @@ Validate URL fields when the effective mode is `manual`, or when the user edited
 ## Tests and a manual `dsh web` check
 
 1. Controller unit test (Node). Fake `getSnapshot` / `subscribe` / `mutate`. Cover drafts, mode switches with stale URLs, URL and `noProxy` validation, redacted preview, `allowH2` set/unset, revision fencing, refusal, thrown mutate, `saving` across a snapshot delivered mid-save, discard, reset, and `dispose`.
-2. Artifact test. Read `lib/client.js` and run it in `node:vm` with `window.__ModuleLoader__.load`. Assert `id` is the package name, `factory(require)` requires only `react` and `react/jsx-runtime`, and `apply` registers `plugins.row.config` with key `` `${packageName}#${rowId}` ``. CI runs `pnpm build` before `pnpm test`.
-3. Component test. `// @vitest-environment jsdom` and `@testing-library/react`, or `react-dom/server` `renderToStaticMarkup`. Both locales, both `view`s, redacted preview, save disabled when clean / invalid / not writable, error text that does not echo a credential.
+2. Artifact test. Read `lib/client.js` and run it in `node:vm` with `window.__ModuleLoader__.load`. Assert `id` is the package name, `factory(require)` requires only `react` and `react/jsx-runtime`, and `apply` registers `plugins.row.config` with key `` `${packageName}#${rowId}` `` plus every declared Settings surface and icon. CI runs `pnpm build` before `pnpm test`.
+3. Component test. `// @vitest-environment jsdom` and `@testing-library/react`, or `react-dom/server` `renderToStaticMarkup`. Cover both locales, both explicit `view`s, a full Settings render with `view` absent, redacted preview, save disabled when clean / invalid / not writable, and error text that does not echo a credential.
 4. Host test that `settings.configure({ auto: false }, fiber)` runs when a fake `settings` service exists, and that `apply` still reaches `ACTIVE` when it does not.
+5. Real client review. Open both Settings and Plugins surfaces, capture screenshots, and check computed foreground/background colors, horizontal overflow, disclosure behavior, and dirty-state restoration. Do not save a proxy config merely to test the visuals. Use [../../dsh-desktop-debugging/SKILL.md](../../dsh-desktop-debugging/SKILL.md) for loopback CDP, reversible previews, and cleanup.
 
 Isolated check, separate from the Desktop profile (the CLI refuses to manage that profile):
 
@@ -252,7 +275,7 @@ dsh plugin --profile uitest add /absolute/path/to/packages/<name>
 dsh uitest --no-open --port 0
 ```
 
-In the printed web UI: `window.__DSH_BOOT__.entries` includes the package, `GET /plugins/<package>/client.js` is 200, and **Plugins → package → row** opens `view: 'page'`. Saving a volatile field updates the profile patch and reinstalls without a remount.
+In the printed web UI: `window.__DSH_BOOT__.entries` includes the package, `GET /plugins/<package>/client.js` is 200, **Plugins → package → row** opens `view: 'page'`, and **Settings → section** renders the same form with `view` absent. Saving a volatile field updates the profile patch and reinstalls without a remount.
 
 | Symptom | Cause |
 |---|---|
@@ -270,6 +293,8 @@ In the printed web UI: `window.__DSH_BOOT__.entries` includes the package, `GET 
 - The only safe runtime imports in `lib/client.js` are `react` and `react/jsx-runtime`.
 - A manifest edit is not visible until the entry restarts. A rebuild without a restart does not update a running Desktop. Dev HMR is the exception, and only for code the graph already loaded.
 - A component error blanks that slot entry, not the whole app.
+- A `settings.section` owner receives no `view: 'page'`; an optional-view wrapper must default to the full form.
+- An empty `performance.getEntriesByType('resource')` result does not prove a lazy client failed. Check the boot entry, open the surface, and inspect its DOM.
 - `props.form` may be missing. Use `configForms.get` plus `whileServed`.
 - `.role('secret')` on a proxy URL makes it write-only. Redact preview text instead.
 - Desktop serves `/plugins/` as `no-store`. Web can cache an immutable revision. Both are fine.

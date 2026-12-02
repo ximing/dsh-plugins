@@ -151,6 +151,15 @@ describe('panel rendering', () => {
     expect(screen.getByLabelText('Proxy URL').getAttribute('type')).toBe('password')
   })
 
+  it('renders a full settings section without view and hides manual-only fields in system mode', () => {
+    renderPanel(undefined, 'zh', { mode: 'system' })
+    expect(screen.getByRole('heading', { name: '模型代理' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: '系统' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByLabelText('代理 URL')).toBeNull()
+    expect(screen.queryByText('手动模式将使用')).toBeNull()
+    expect(document.querySelector('[data-view="page"]')).toBeTruthy()
+  })
+
   it('disables save when the form is clean, invalid, or read-only, and shows safe errors', () => {
     const { unmount } = renderPanel('page', 'en', { mode: 'system', dirty: false })
     expect(saveButton().disabled).toBe(true)
